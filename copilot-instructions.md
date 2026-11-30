@@ -3,7 +3,8 @@
 - Scope (CRITICAL): ONLY the home Dashboard (當前候診名單) is in scope. Do NOT build, modify, or write tests for: 進入看診, XAI, 處置建議, 管理, 病歷, 統計, 設定.
 - Stack: React + Vite + TypeScript (Frontend), Python FastAPI (Backend), Supabase, Scikit-learn (Random Forest, KNN), XGBoost.
 - Security (CRITICAL): NEVER use or generate real patient data (PHI). Use mock data only. Never commit `.env`.
-- Architecture: Frontend is for UI/state only. AI inference and database queries MUST be in the Python backend. All API calls go through `src/services`.
+- Architecture: Frontend is for UI/state. All data access goes through `src/services` (Supabase reads or backend API calls); components must not call Supabase or fetch directly. AI inference MUST stay in the Python backend; never compute or fabricate risk values in the frontend.
+- Secrets: Frontend may only use the Supabase publishable key (data protected by RLS). Never put a service role key or any secret in frontend code. Never commit `.env`.
 - Data integrity: Never fabricate model outputs in the frontend. Demo data must be labeled as demo.
 - Testing: Every test name must start with its AC ID. No vacuous assertions (e.g. not.toBeNull). Expected values must come from the acceptance criteria, not from the code's current output.
 - Naming: Frontend uses camelCase (e.g. `triageLevel`, `vitalSigns`). Python backend follows snake_case.
