@@ -116,22 +116,33 @@ export const demoPredictionPatients: PredictionPatient[] = [
   },
 ];
 
+function parseDispositionDistribution(distribution: string): Record<string, unknown> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(distribution);
+  } catch {
+    const entries: [string, string][] = [];
+    const pairPattern = /([^{}:,]+?)"?\s*:\s*"([^"]*)"/g;
+    for (const match of distribution.matchAll(pairPattern)) {
+      const key = match[1]?.trim().replace(/^["']|["']$/g, '');
+      const value = match[2]?.trim();
+      if (key && value) entries.push([key, value]);
+    }
+    return entries.length > 0 ? Object.fromEntries(entries) : null;
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  return parsed as Record<string, unknown>;
+}
+
 export function getPredictedDisposition(distribution?: PredictionPatient['admit_distribution']): string {
   if (!distribution) return '未提供';
-  let values: Record<string, number | string>;
-  if (typeof distribution === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(distribution);
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        throw new Error('預測轉歸資料格式錯誤');
-      }
-      values = parsed as Record<string, number | string>;
-    } catch (error) {
-      console.error('解析預測轉歸失敗:', error);
-      return '資料格式錯誤';
-    }
-  } else {
-    values = distribution;
+  const values = typeof distribution === 'string'
+    ? parseDispositionDistribution(distribution)
+    : distribution;
+  if (!values) {
+    console.error('解析預測轉歸失敗：資料格式不符合支援的格式');
+    return '資料格式錯誤';
   }
 
   const top = Object.entries(values)
@@ -139,7 +150,13 @@ export function getPredictedDisposition(distribution?: PredictionPatient['admit_
     .filter(([, value]) => Number.isFinite(value))
     .sort((left, right) => right[1] - left[1])[0];
   if (!top) return '未提供';
-  const label = top[0] === 'ICU' ? '加護病房' : top[0] === 'Ward' ? '一般病房' : top[0] === 'Discharge' ? '急診留觀／出院' : top[0];
+  const dispositionLabels: Record<string, string> = {
+    ICU: '加護病房',
+    Ward: '一般病房',
+    Discharge: '急診留觀／出院',
+    'Discharged/Other': '急診留觀／出院',
+  };
+  const label = dispositionLabels[top[0]] ?? top[0];
   const percent = top[1] <= 1 ? top[1] * 100 : top[1];
   return `${label} ${percent.toFixed(0)}%`;
 }

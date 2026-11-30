@@ -13,13 +13,23 @@ export default function Login({ onLogin }: LoginProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const user = authenticateDemoUser(username, password);
-    if (!user) {
-      setError('帳號或密碼錯誤，或此帳號已停用。');
+    if (!username.trim() || !password.trim()) {
+      setError('請輸入帳號 / 密碼');
       return;
     }
+
+    const result = authenticateDemoUser(username, password);
+    if (result.status === 'invalid') {
+      setError('帳號或密碼錯誤');
+      return;
+    }
+    if (result.status === 'disabled') {
+      setError('此帳號已停用，請聯絡管理員');
+      return;
+    }
+
     setError('');
-    onLogin(user);
+    onLogin(result.user);
   };
 
   return (
@@ -65,7 +75,6 @@ export default function Login({ onLogin }: LoginProps) {
               type="text" 
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              required
               style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box', outline: 'none' }}
               placeholder="請輸入帳號"
             />
@@ -76,7 +85,6 @@ export default function Login({ onLogin }: LoginProps) {
               type="password" 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
               style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box', outline: 'none' }}
               placeholder="請輸入密碼"
             />
@@ -101,7 +109,7 @@ export default function Login({ onLogin }: LoginProps) {
           </button>
           {error && <p role="alert" style={{ margin: 0, color: '#DC2626', fontSize: '13px' }}>{error}</p>}
           <p style={{ margin: '4px 0 0', color: '#64748B', fontSize: '12px', lineHeight: 1.5 }}>
-            示範帳號：D1001（醫師）或 admin（管理員）；示範密碼：{DEMO_PASSWORD}
+            示範帳號：D1001（醫師）；示範密碼：{DEMO_PASSWORD}
           </p>
           <p style={{ margin: 0, color: '#B45309', fontSize: '12px', lineHeight: 1.5 }}>
             此為前端原型，請勿輸入真實帳密或病患資料；正式登入需由後端驗證。

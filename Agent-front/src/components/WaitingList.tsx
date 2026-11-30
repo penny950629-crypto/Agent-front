@@ -1,5 +1,4 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom'; // ★ 1. 引入路由跳轉 Hook
 import { VitalBar } from '../components/VitalBar';
 import { fetchPredictionPatients, getPredictedDisposition, type PredictionPatient } from '../services/predictionApi';
 
@@ -17,7 +16,6 @@ export default function WaitingList() {
   const [patients, setPatients] = useState<PredictionPatient[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [demoNotice, setDemoNotice] = useState('');
-  const navigate = useNavigate(); // ★ 2. 宣告 navigate 函式
 
   // 篩選狀態：null 代表顯示全部
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
@@ -234,13 +232,13 @@ export default function WaitingList() {
                 </div>
               </div>
 
-              {/* AI 預測與看診 (帶排序箭頭) */}
+              {/* AI 預測 (帶排序箭頭) */}
               <div 
                 style={{ cursor: 'pointer', userSelect: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '4px' }}
                 onClick={() => handleSort('risk')}
                 title="點擊依 AI 惡化風險排序"
               >
-                <span>AI 預測與看診</span>
+                <span>AI 預測</span>
                 <span style={{ 
                   color: sortConfig.key === 'risk' ? '#2563EB' : '#94A3B8', 
                   fontWeight: 'bold',
@@ -313,15 +311,6 @@ export default function WaitingList() {
                           <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#374151', marginTop: '2px' }}>{admitPrediction}</div>
                         </div>
                       </div>
-                      <button 
-                        type="button"
-                        onClick={() => navigate(`/into-consult/${patient.prediction_id}`)} // ★ 3. 加上點擊跳轉並帶入 ID
-                        style={{ width: '100%', padding: '6px', border: '1px solid #3B82F6', backgroundColor: '#fff', color: '#3B82F6', borderRadius: '4px', fontSize: '13px', cursor: 'pointer', fontWeight: 'bold', transition: '0.2s' }}
-                        onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#EFF6FF' }}
-                        onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#fff' }}
-                      >
-                        進入看診
-                      </button>
                     </div>
 
                   </div>

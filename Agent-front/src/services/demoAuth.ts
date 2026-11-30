@@ -7,6 +7,11 @@ export interface DemoUser {
   role: DemoRole;
 }
 
+export type DemoAuthResult =
+  | { status: 'success'; user: DemoUser }
+  | { status: 'invalid' }
+  | { status: 'disabled' };
+
 interface DemoStaffRecord {
   id: string;
   name: string;
@@ -22,14 +27,17 @@ function getPasswordKey(username: string): string {
   return `${PASSWORD_KEY_PREFIX}${username.toLowerCase()}`;
 }
 
-function isDemoStaffActive(employeeId: string): boolean {
+function getDemoStaff(): DemoStaffRecord[] {
   const storedStaff = localStorage.getItem(STAFF_KEY);
-  if (!storedStaff) return employeeId === 'D1001';
+  if (!storedStaff) return [{ id: 'D1001', name: '楊子孟', status: '值班中' }];
 
   const parsed: unknown = JSON.parse(storedStaff);
   if (!Array.isArray(parsed)) throw new Error('示範帳號資料格式錯誤');
-  const staff = parsed as DemoStaffRecord[];
-  return staff.some((member) => member.id === employeeId && member.status !== '停用');
+  return parsed as DemoStaffRecord[];
+}
+
+function isDemoStaffActive(employeeId: string): boolean {
+  return getDemoStaff().some((member) => member.id === employeeId && member.status !== '停用');
 }
 
 export function readDemoSession(): DemoUser | null {
@@ -69,29 +77,36 @@ export function readDemoSession(): DemoUser | null {
 export function authenticateDemoUser(
   username: string,
   password: string,
-): DemoUser | null {
+): DemoAuthResult {
   const normalizedUsername = username.trim();
-  const storedPassword = sessionStorage.getItem(getPasswordKey(normalizedUsername));
-  if (password !== (storedPassword ?? DEMO_PASSWORD)) return null;
+  if (!normalizedUsername || !password.trim()) return { status: 'invalid' };
+  const expectedPassword = sessionStorage.getItem(getPasswordKey(normalizedUsername)) ?? DEMO_PASSWORD;
 
   if (normalizedUsername.toLowerCase() === 'admin') {
+    if (password !== expectedPassword) return { status: 'invalid' };
     return {
-      username: normalizedUsername,
-      employeeId: 'ADMIN',
-      name: '系統管理員',
-      role: 'admin',
+      status: 'success',
+      user: {
+        username: normalizedUsername,
+        employeeId: 'ADMIN',
+        name: '系統管理員',
+        role: 'admin',
+      },
     };
   }
 
-  if (!isDemoStaffActive(normalizedUsername)) return null;
-  const storedStaff = localStorage.getItem(STAFF_KEY);
-  const staff = storedStaff ? JSON.parse(storedStaff) as DemoStaffRecord[] : [];
-  const name = staff.find((member) => member.id === normalizedUsername)?.name ?? '楊子孟';
+  const staff = getDemoStaff().find((member) => member.id === normalizedUsername);
+  if (!staff || password !== expectedPassword) return { status: 'invalid' };
+  if (staff.status === '停用') return { status: 'disabled' };
+
   return {
-    username: normalizedUsername,
-    employeeId: normalizedUsername,
-    name,
-    role: 'doctor',
+    status: 'success',
+    user: {
+      username: normalizedUsername,
+      employeeId: normalizedUsername,
+      name: staff.name ?? '楊子孟',
+      role: 'doctor',
+    },
   };
 }
 

@@ -1,11 +1,53 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const patients = [
+  {
+    prediction_id: 9101,
+    excel_row_id: 1,
+    patient_name: '測試病患甲',
+    triage_degree: 2,
+    serious_risk_pct: 82,
+    admit_distribution: '{Discharged/Other": "82%"}"',
+    arrivalTime: '08:12',
+    medicalRecordNo: 'DEMO-TEST-001',
+    gender: '女',
+    age: 64,
+    complaint: '胸悶',
+    t: 37.2,
+    hr: 118,
+    rr: 26,
+    sbp: 92,
+    dbp: 61,
+    spo2: 91,
+  },
+  {
+    prediction_id: 9102,
+    excel_row_id: 2,
+    patient_name: '測試病患乙',
+    triage_degree: 3,
+    serious_risk_pct: 60,
+    admit_distribution: '{Ward": "60%"       Discharged/Other: "40%"}"',
+    arrivalTime: '08:24',
+    medicalRecordNo: 'DEMO-TEST-002',
+    gender: '男',
+    age: 38,
+    complaint: '發燒',
+    t: 38.6,
+    hr: 104,
+    rr: 21,
+    sbp: 118,
+    dbp: 76,
+    spo2: 95,
+  },
+];
+
 test.beforeEach(async ({ page }) => {
   await page.route('http://127.0.0.1:8000/api/predictions', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route('http://localhost:8000/api/patients', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(patients),
+    }),
   );
 });
 
@@ -16,27 +58,62 @@ async function signIn(page: Page, username = 'D1001') {
   await page.getByRole('button', { name: '登入' }).click();
 }
 
-test('首頁會顯示當前候診名單', async ({ page }) => {
+test('首頁保留候診清單功能並顯示正常的轉歸預測', async ({ page }) => {
   await signIn(page);
 
   await expect(page.getByRole('heading', { name: '急診臨床決策輔助系統' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
+  await expect(page.getByText('測試病患甲')).toBeVisible();
+  await expect(page.getByText('急診留觀／出院 82%')).toBeVisible();
+  await expect(page.getByRole('button', { name: '進入看診' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '二級 1 人' }).click();
+  await expect(page.getByText('測試病患甲')).toBeVisible();
+  await expect(page.getByText('測試病患乙')).toHaveCount(0);
 });
 
-test('急診戰情看板會顯示病患風險排序清單', async ({ page }) => {
+test('其他頁面路徑會回到首頁候診清單', async ({ page }) => {
   await signIn(page);
-  await page.goto('/triage');
+  await page.goto('/records');
 
-  await expect(page.getByRole('heading', { name: '病患風險排序清單' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
 });
 
-test('管理員登入後可開啟醫師帳號管理', async ({ page }) => {
+test('管理員登入後也只會看到首頁並可從右上角登出', async ({ page }) => {
   await signIn(page, 'admin');
 
-  await expect(page.getByRole('heading', { name: '醫師管理系統' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '登出' })).toBeVisible();
+  await page.getByRole('button', { name: '登出' }).click();
+  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
 });
 
-test('停用的醫師帳號無法登入', async ({ page }) => {
+test('AC 1.2：不存在的帳號與錯誤密碼顯示相同錯誤', async ({ page }) => {
+  await page.goto('/');
+  await page.getByPlaceholder('請輸入帳號').fill('D9999');
+  await page.getByPlaceholder('請輸入密碼').fill('demo123');
+  await page.getByRole('button', { name: '登入' }).click();
+  await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
+
+  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByPlaceholder('請輸入密碼').fill('wrong-password');
+  await page.getByRole('button', { name: '登入' }).click();
+  await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
+});
+
+test('AC 1.3：帳號或密碼為空時提示且不登入', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '登入' }).click();
+  await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
+
+  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByRole('button', { name: '登入' }).click();
+  await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
+  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+});
+
+test('AC 1.4：停用帳號以正確密碼登入時顯示停用提示', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('fjcu-demo-staff', JSON.stringify([
       { id: 'D1001', name: '示範醫師', status: '停用' },
@@ -44,56 +121,5 @@ test('停用的醫師帳號無法登入', async ({ page }) => {
   });
   await signIn(page);
 
-  await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤，或此帳號已停用。');
-});
-
-test('病歷可依病歷號與日期區間篩選', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/records');
-
-  const firstRecord = page.getByRole('row').filter({ hasText: 'DEMO-HIST-001' });
-  const secondRecord = page.getByRole('row').filter({ hasText: 'DEMO-HIST-002' });
-  await expect(firstRecord).toBeVisible();
-  await expect(secondRecord).toBeVisible();
-
-  await page.getByRole('textbox', { name: '搜尋病患姓名或病歷號' }).fill('DEMO-HIST-001');
-  await expect(firstRecord).toBeVisible();
-  await expect(secondRecord).toHaveCount(0);
-
-  await page.getByRole('textbox', { name: '搜尋病患姓名或病歷號' }).fill('');
-  await page.getByLabel('起始日期').fill('2026-07-29');
-  await page.getByLabel('結束日期').fill('2026-07-30');
-  await expect(page.getByText('此日期區間沒有符合的急診處置紀錄')).toBeVisible();
-});
-
-test('醫師可保存 AI 回饋並編輯歷程處置紀錄', async ({ page }) => {
-  await page.route('http://127.0.0.1:8000/api/predictions', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([{
-        prediction_id: 9101,
-        excel_row_id: 1,
-        patient_name: '示範病患 A',
-        triage_degree: 2,
-        serious_risk_pct: 78,
-        admit_distribution: { ICU: 0.72, Ward: 0.21, Discharge: 0.07 },
-        medicalRecordNo: 'DEMO-CASE-01',
-        gender: '女',
-        age: 64,
-        complaint: '胸悶與呼吸急促',
-        t: 37.2,
-        hr: 118,
-        rr: 26,
-        sbp: 92,
-        dbp: 61,
-        spo2: 91,
-      }]),
-    }),
-  );
-  await signIn(page);
-  await expect(page.getByRole('button', { name: '進入看診' })).toBeVisible();
-  await page.getByRole('button', { name: '進入看診' }).click();
-  await expect(page.getByRole('heading', { name: '示範病患 A' })).toBeVisible();
-  await expect(page.getByText('AI 判斷核心依據 (XAI)')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('此帳號已停用，請聯絡管理員');
 });
