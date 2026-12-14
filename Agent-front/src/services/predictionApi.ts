@@ -137,7 +137,11 @@ export function getPredictedDisposition(
     }
   }
 
-  const entries = Object.entries(dist);
+  const validCategories = new Set(Object.keys(labelMap));
+  const entries = Object.entries(dist).filter(
+    ([category, probability]) =>
+      validCategories.has(category) && probability >= 0 && probability <= 100,
+  );
   if (entries.length === 0) return '預測不可用';
 
   // 找出機率最高的去向類別
@@ -215,9 +219,11 @@ export async function fetchPredictionPatients(): Promise<FetchPatientsResult> {
       const spo2 = sanitizeVital(latestVital.spo2, 50, 100);
 
       const rawRisk = latestPred?.serious_risk_pct;
+      const riskText = rawRisk === null || rawRisk === undefined ? '' : String(rawRisk).trim();
+      const numericRisk = riskText === '' ? Number.NaN : Number(riskText);
       const parsedRisk =
-        rawRisk !== null && rawRisk !== undefined && Number.isFinite(Number(rawRisk))
-          ? Number(rawRisk)
+        Number.isFinite(numericRisk) && numericRisk >= 0 && numericRisk <= 100
+          ? numericRisk
           : null;
 
       return {
