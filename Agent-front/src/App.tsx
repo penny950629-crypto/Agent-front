@@ -3,17 +3,26 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Header from './components/Header';
 import Login from './components/Login';
 import WaitingList from './components/WaitingList';
-import { clearDemoSession, readDemoSession, saveDemoSession, type DemoUser } from './services/demoAuth';
+import {
+  logoutFromBackend,
+  readDemoSession,
+  saveDemoSession,
+  type DemoUser,
+} from './services/demoAuth';
 import './App.css';
 
 function App() {
   const [currentUser, setCurrentUser] = useState<DemoUser | null>(readDemoSession);
 
   if (!currentUser) {
-    return <Login onLogin={(user) => {
-      saveDemoSession(user);
-      setCurrentUser(user);
-    }} />;
+    return (
+      <Login
+        onLogin={(user) => {
+          saveDemoSession(user);
+          setCurrentUser(user);
+        }}
+      />
+    );
   }
 
   return (
@@ -22,7 +31,7 @@ function App() {
         <Header
           userName={currentUser.name}
           onLogout={() => {
-            clearDemoSession();
+            void logoutFromBackend();
             setCurrentUser(null);
           }}
         />

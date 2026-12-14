@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Users } from 'lucide-react';
-import { authenticateDemoUser, DEMO_PASSWORD, type DemoUser } from '../services/demoAuth';
+import { authenticateUser, type DemoUser } from '../services/demoAuth';
 
 interface LoginProps {
   onLogin: (user: DemoUser) => void;
@@ -10,26 +10,33 @@ export default function Login({ onLogin }: LoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       setError('請輸入帳號 / 密碼');
       return;
     }
 
-    const result = authenticateDemoUser(username, password);
-    if (result.status === 'invalid') {
-      setError('帳號或密碼錯誤');
-      return;
-    }
-    if (result.status === 'disabled') {
-      setError('此帳號已停用，請聯絡管理員');
-      return;
-    }
-
     setError('');
-    onLogin(result.user);
+    setIsSubmitting(true);
+
+    try {
+      const result = await authenticateUser(username, password);
+      if (result.status === 'invalid') {
+        setError('帳號或密碼錯誤');
+        return;
+      }
+      if (result.status === 'error') {
+        setError(result.message);
+        return;
+      }
+
+      onLogin(result.user);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -39,7 +46,7 @@ export default function Login({ onLogin }: LoginProps) {
       width: '100vw',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#F8FAFC' // 呼應你 App.tsx 與 Dashboard 的背景色
+      backgroundColor: '#F8FAFC'
     }}>
       <div style={{
         width: '100%',
@@ -74,9 +81,10 @@ export default function Login({ onLogin }: LoginProps) {
             <input 
               type="text" 
               value={username}
+              disabled={isSubmitting}
               onChange={(e) => setUsername(e.target.value)}
               style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box', outline: 'none' }}
-              placeholder="請輸入帳號"
+              placeholder="請輸入員工編號"
             />
           </div>
           <div>
@@ -84,6 +92,7 @@ export default function Login({ onLogin }: LoginProps) {
             <input 
               type="password" 
               value={password}
+              disabled={isSubmitting}
               onChange={(e) => setPassword(e.target.value)}
               style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1', boxSizing: 'border-box', outline: 'none' }}
               placeholder="請輸入密碼"
@@ -91,32 +100,24 @@ export default function Login({ onLogin }: LoginProps) {
           </div>
           <button 
             type="submit" 
+            disabled={isSubmitting}
             style={{
               marginTop: '16px',
               width: '100%',
               padding: '14px',
-              backgroundColor: '#3B82F6',
+              backgroundColor: isSubmitting ? '#93C5FD' : '#3B82F6',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
               fontSize: '16px',
               fontWeight: 'bold',
-              cursor: 'pointer',
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.2s'
             }}
           >
-            登入
+            {isSubmitting ? '驗證中...' : '登入'}
           </button>
           {error && <p role="alert" style={{ margin: 0, color: '#DC2626', fontSize: '13px' }}>{error}</p>}
-          <p style={{ margin: '4px 0 0', color: '#64748B', fontSize: '12px', lineHeight: 1.5 }}>
-            示範帳號：D1001（醫師）；示範密碼：{DEMO_PASSWORD}
-          </p>
-          <p style={{ margin: 0, color: '#B45309', fontSize: '12px', lineHeight: 1.5 }}>
-            此為前端原型，請勿輸入真實帳密或病患資料；正式登入需由後端驗證。
-          </p>
-          <div style={{ textAlign: 'center', marginTop: '8px' }}>
-            <span style={{ fontSize: '13px', color: '#64748B' }}>忘記密碼？請聯絡系統管理員</span>
-          </div>
         </form>
       </div>
     </div>
