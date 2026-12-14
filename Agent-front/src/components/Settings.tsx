@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { User, Bell, Activity, Eye, MapPin, Shield, KeyRound, CheckCircle2 } from 'lucide-react';
 import { changeDemoPassword, type DemoUser, verifyDemoPassword } from '../services/demoAuth';
+import { isValidPassword } from '../utils/passwordValidation';
 
 interface SettingsProps {
   isDarkMode: boolean;
@@ -82,7 +83,7 @@ export default function Settings({ isDarkMode, onToggleDarkMode, currentUser, on
       setPasswordMessage('舊密碼不正確。');
       return;
     }
-    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(newPassword)) {
+    if (!isValidPassword(newPassword)) {
       setPasswordMessage('新密碼須至少 8 碼，並包含大小寫英文字母與數字。');
       return;
     }

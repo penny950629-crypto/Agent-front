@@ -19,7 +19,7 @@ export interface Patient {
   past_medical_history_y?: string;
   do_not_treat?: string;
   final_level?: number | string;
-  risk_score: number;
+  risk_score: number | null | undefined;
   temperature?: number | string;
   heart_rate?: number | string;
   spo2?: number | string;
@@ -44,8 +44,12 @@ interface RightPanelProps {
   onClose?: () => void; // ★ 新增關閉面板回呼
 }
 
-const getRiskColor = (score: number) =>
-  score >= 80 ? '#EF4444' : score >= 50 ? '#F59E0B' : '#10B981';
+const getRiskColor = (score: number | null | undefined) =>
+  typeof score === 'number' && Number.isFinite(score) && score >= 80
+    ? '#EF4444'
+    : typeof score === 'number' && Number.isFinite(score) && score >= 50
+    ? '#F59E0B'
+    : '#10B981';
 
 const getXaiContribution = (patient: Patient) => {
   if (patient.xai_factors?.length) return patient.xai_factors;
@@ -60,7 +64,7 @@ const getXaiContribution = (patient: Patient) => {
     factors.push({ name: `體溫發熱 (${patient.temperature} °C)`, impact: 12 });
   if (!factors.length)
     factors.push(
-      ...(patient.risk_score >= 50
+      ...((patient.risk_score ?? 0) >= 50
         ? [
             { name: '綜合生命徵象臨界值', impact: 55 },
             { name: '年齡與主訴風險因子', impact: 45 },

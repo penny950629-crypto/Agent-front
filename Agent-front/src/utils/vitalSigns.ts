@@ -46,6 +46,7 @@ const getAdultOrChildTemperatureStatus = (value: number): VitalStatus => {
 };
 
 const getOxygenStatus = (value: number): VitalStatus => {
+  if (value <= 0 || value > 100) return unavailableStatus;
   if (value < 92) return belowStandard(value, 92);
   if (value < 95) return belowStandard(value, 95, COLOR_YELLOW);
   return normalStatus;
@@ -55,7 +56,7 @@ const getOxygenStatus = (value: number): VitalStatus => {
  * 依據生命徵象急診檢傷標準與年齡判斷顏色及提示內容。
  * 顏色與 Tooltip 共用同一個結果，避免顯示狀態不一致。
  */
-export const getVitalStatus = (label: string, val?: number, age: number = 20): VitalStatus => {
+export const getVitalStatus = (label: string, val?: number | null, age: number = 20): VitalStatus => {
   if (val === undefined || val === null || !Number.isFinite(val)) return unavailableStatus;
 
   const key = label.trim().toUpperCase();
@@ -164,7 +165,7 @@ export const getVitalStatus = (label: string, val?: number, age: number = 20): V
 /**
  * 依據生命徵象急診檢傷評估標準表動態判斷顏色。
  */
-export const getVitalStatusColor = (label: string, val?: number, age: number = 20): string =>
+export const getVitalStatusColor = (label: string, val?: number | null, age: number = 20): string =>
   getVitalStatus(label, val, age).color;
 
 /** 回傳綠燈範圍邊界，供長條圖標示；需與 getVitalStatus 的規則保持一致。 */

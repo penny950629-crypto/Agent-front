@@ -11,16 +11,24 @@ export default function RightAnalysis({
   riskColor,
   xaiData,
 }: RightAnalysisProps) {
+  const riskScore =
+    typeof patient.risk_score === 'number' &&
+    Number.isFinite(patient.risk_score) &&
+    patient.risk_score >= 0 &&
+    patient.risk_score <= 100
+      ? patient.risk_score
+      : undefined;
+  const hasValidRisk = riskScore !== undefined;
   const backgroundColor =
-    patient.risk_score >= 80
+    riskScore !== undefined && riskScore >= 80
       ? '#FEF2F2'
-      : patient.risk_score >= 50
+      : riskScore !== undefined && riskScore >= 50
       ? '#FFFBEB'
       : '#ECFDF5';
   const borderColor =
-    patient.risk_score >= 80
+    riskScore !== undefined && riskScore >= 80
       ? '#FCA5A5'
-      : patient.risk_score >= 50
+      : riskScore !== undefined && riskScore >= 50
       ? '#FDE68A'
       : '#A7F3D0';
 
@@ -49,10 +57,10 @@ export default function RightAnalysis({
               color: riskColor,
             }}
           >
-            XAI惡化風險預測值
+            未來 3 小時惡化風險（模型預測）
           </span>
-          <strong style={{ fontSize: '22px', color: riskColor }}>
-            {patient.risk_score || 0}%
+          <strong aria-label="惡化風險機率" style={{ fontSize: '22px', color: riskColor }}>
+            {hasValidRisk ? `${riskScore}%` : '預測不可用'}
           </strong>
         </div>
         <div
@@ -109,7 +117,7 @@ export default function RightAnalysis({
       >
         <div style={{ marginBottom: '6px' }}>
           <strong style={{ fontSize: '12px', color: '#0369A1' }}>
-            過去 3 小時相似案例 ({patient.similar_cases?.count ?? (patient.risk_score > 60 ? 4 : 12)} 例)
+            過去 3 小時相似案例 ({patient.similar_cases?.count ?? ((riskScore ?? 0) > 60 ? 4 : 12)} 例)
           </strong>
         </div>
         <p
@@ -121,7 +129,7 @@ export default function RightAnalysis({
           }}
         >
           {patient.similar_cases?.treatment_summary ||
-            (patient.risk_score >= 80
+            (riskScore !== undefined && riskScore >= 80
               ? '85% 案例採高流量氧氣治療並優先排床入住 ICU/急救室，平均處置時間 12 分鐘。'
               : '90% 案例維持留觀追蹤，施以口服藥物控制後症狀緩解離院。')}
         </p>
