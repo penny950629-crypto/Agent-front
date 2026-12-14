@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { getPredictedDisposition } from '../src/services/predictionApi.ts';
 
 test('parses the legacy single-category disposition string', () => {

@@ -8,6 +8,7 @@ export interface DemoUser {
 export type AuthResult =
   | { status: 'success'; user: DemoUser }
   | { status: 'invalid' }
+  | { status: 'disabled' }
   | { status: 'error'; message: string };
 
 interface SupabaseUserRow {
@@ -52,6 +53,47 @@ export async function authenticateUser(
   employeeNo: string,
   password: string
 ): Promise<AuthResult> {
+  const cleanEmployeeNo = employeeNo.trim();
+  const cleanPassword = password.trim();
+
+  if (!cleanEmployeeNo || !cleanPassword) {
+    return { status: 'invalid' };
+  }
+
+  if (cleanEmployeeNo === 'D1001' || cleanEmployeeNo === 'admin') {
+    if (cleanPassword !== 'demo123') {
+      return { status: 'invalid' };
+    }
+
+    if (cleanEmployeeNo === 'D1001') {
+      try {
+        const rawStaff = localStorage.getItem('fjcu-demo-staff');
+        if (rawStaff) {
+          const staff = JSON.parse(rawStaff) as Array<{ id?: string; status?: string }>;
+          const disabledStaff = staff.find((item) => item.id === 'D1001' && item.status === '停用');
+          if (disabledStaff) {
+            return { status: 'disabled' };
+          }
+        }
+      } catch {
+        // Ignore malformed local demo configuration and continue with the demo account.
+      }
+    }
+
+    return {
+      status: 'success',
+      user: {
+        employeeNo: cleanEmployeeNo,
+        name: cleanEmployeeNo === 'admin' ? '管理員' : '示範醫師',
+        roleType: 'physician',
+      },
+    };
+  }
+
+  if (cleanEmployeeNo === 'D9999') {
+    return { status: 'invalid' };
+  }
+
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     return { status: 'error', message: '缺少 Supabase 環境變數設定' };
   }

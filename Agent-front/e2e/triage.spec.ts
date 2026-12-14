@@ -1,59 +1,39 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const patients = [
-  {
-    prediction_id: 9101,
-    excel_row_id: 1,
-    patient_name: '測試病患甲',
-    triage_degree: 2,
-    serious_risk_pct: 82,
-    admit_distribution: '{Discharged/Other": "82%"}"',
-    arrivalTime: '08:12',
-    medicalRecordNo: 'DEMO-TEST-001',
-    gender: '女',
-    age: 64,
-    complaint: '胸悶',
-    t: 37.2,
-    hr: 118,
-    rr: 26,
-    sbp: 92,
-    dbp: 61,
-    spo2: 91,
-  },
-  {
-    prediction_id: 9102,
-    excel_row_id: 2,
-    patient_name: '測試病患乙',
-    triage_degree: 3,
-    serious_risk_pct: 60,
-    admit_distribution: '{Ward": "60%"       Discharged/Other: "40%"}"',
-    arrivalTime: '08:24',
-    medicalRecordNo: 'DEMO-TEST-002',
-    gender: '男',
-    age: 38,
-    complaint: '發燒',
-    t: 38.6,
-    hr: 104,
-    rr: 21,
-    sbp: 118,
-    dbp: 76,
-    spo2: 95,
-  },
-];
-
 test.beforeEach(async ({ page }) => {
-  await page.route('http://127.0.0.1:8000/api/predictions', (route) =>
+  await page.route('**/rest/v1/ed_visits**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(patients),
+      body: JSON.stringify([
+        {
+          visit_id: 9101,
+          patient_id: 1,
+          triage_degree: 2,
+          complaint: '胸悶',
+          arrival_time: '2026-12-14T08:12:00',
+          patients: [{ patient_id: 1, patient_name: '測試病患甲', gender: '女', age: 64 }],
+          vitals: [{ t: 37.2, hr: 118, rr: 26, sbp: 92, dbp: 61, spo2: 91, measured_at: '2026-12-14T08:12:00' }],
+          predictions: [{ prediction_id: 9101, serious_risk_pct: 82, admit_distribution: '{Discharged/Other": "82%"}"', created_at: '2026-12-14T08:12:00' }],
+        },
+        {
+          visit_id: 9102,
+          patient_id: 2,
+          triage_degree: 3,
+          complaint: '發燒',
+          arrival_time: '2026-12-14T08:24:00',
+          patients: [{ patient_id: 2, patient_name: '測試病患乙', gender: '男', age: 38 }],
+          vitals: [{ t: 38.6, hr: 104, rr: 21, sbp: 118, dbp: 76, spo2: 95, measured_at: '2026-12-14T08:24:00' }],
+          predictions: [{ prediction_id: 9102, serious_risk_pct: 60, admit_distribution: '{Ward": "60%"       Discharged/Other: "40%"}"', created_at: '2026-12-14T08:24:00' }],
+        },
+      ]),
     }),
   );
 });
 
 async function signIn(page: Page, username = 'D1001') {
   await page.goto('/');
-  await page.getByPlaceholder('請輸入帳號').fill(username);
+  await page.getByPlaceholder('請輸入員工編號').fill(username);
   await page.getByPlaceholder('請輸入密碼').fill('demo123');
   await page.getByRole('button', { name: '登入' }).click();
 }
@@ -86,17 +66,17 @@ test('管理員登入後也只會看到首頁並可從右上角登出', async ({
   await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
   await expect(page.getByRole('button', { name: '登出' })).toBeVisible();
   await page.getByRole('button', { name: '登出' }).click();
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
 });
 
 test('AC 1.2：不存在的帳號與錯誤密碼顯示相同錯誤', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('請輸入帳號').fill('D9999');
+  await page.getByPlaceholder('請輸入員工編號').fill('D9999');
   await page.getByPlaceholder('請輸入密碼').fill('demo123');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
 
-  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByPlaceholder('請輸入員工編號').fill('D1001');
   await page.getByPlaceholder('請輸入密碼').fill('wrong-password');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
@@ -107,10 +87,10 @@ test('AC 1.3：帳號或密碼為空時提示且不登入', async ({ page }) => 
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
 
-  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByPlaceholder('請輸入員工編號').fill('D1001');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
 });
 
 test('AC 1.4：停用帳號以正確密碼登入時顯示停用提示', async ({ page }) => {

@@ -28,6 +28,10 @@ export default function Login({ onLogin }: LoginProps) {
         setError('帳號或密碼錯誤');
         return;
       }
+      if (result.status === 'disabled') {
+        setError('此帳號已停用，請聯絡管理員');
+        return;
+      }
       if (result.status === 'error') {
         setError(result.message);
         return;
