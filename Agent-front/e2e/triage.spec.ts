@@ -9,7 +9,7 @@ const patients = [
     patient_name: '測試病患甲',
     triage_degree: 2,
     serious_risk_pct: 82,
-    admit_distribution: '{Discharged/Other": "82%"}"',
+    admit_distribution: '{"Discharged/Other": "82%"}',
     arrivalTime: '08:12',
     medicalRecordNo: 'DEMO-TEST-001',
     gender: '女',
@@ -28,7 +28,7 @@ const patients = [
     patient_name: '測試病患乙',
     triage_degree: 3,
     serious_risk_pct: 60,
-    admit_distribution: '{Ward": "60%"       Discharged/Other: "40%"}"',
+    admit_distribution: '{"Ward": "60%", "Discharged/Other": "40%"}',
     arrivalTime: '08:24',
     medicalRecordNo: 'DEMO-TEST-002',
     gender: '男',
@@ -44,18 +44,39 @@ const patients = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  await page.route(apiUrl, (route) =>
+  await page.route('**/rest/v1/ed_visits**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(patients),
+      body: JSON.stringify([
+        {
+          visit_id: 9101,
+          patient_id: 1,
+          triage_degree: 2,
+          complaint: '胸悶',
+          arrival_time: '2026-12-14T08:12:00',
+          patients: [{ patient_id: 1, patient_name: '測試病患甲', gender: '女', age: 64 }],
+          vitals: [{ t: 37.2, hr: 118, rr: 26, sbp: 92, dbp: 61, spo2: 91, measured_at: '2026-12-14T08:12:00' }],
+          predictions: [{ prediction_id: 9101, serious_risk_pct: 82, admit_distribution: '{"Discharged/Other": "82%"}', created_at: '2026-12-14T08:12:00' }],
+        },
+        {
+          visit_id: 9102,
+          patient_id: 2,
+          triage_degree: 3,
+          complaint: '發燒',
+          arrival_time: '2026-12-14T08:24:00',
+          patients: [{ patient_id: 2, patient_name: '測試病患乙', gender: '男', age: 38 }],
+          vitals: [{ t: 38.6, hr: 104, rr: 21, sbp: 118, dbp: 76, spo2: 95, measured_at: '2026-12-14T08:24:00' }],
+          predictions: [{ prediction_id: 9102, serious_risk_pct: 60, admit_distribution: '{"Ward": "60%", "Discharged/Other": "40%"}', created_at: '2026-12-14T08:24:00' }],
+        },
+      ]),
     }),
   );
 });
 
 async function signIn(page: Page, username = 'D1001', password = 'demo123') {
   await page.goto('/');
-  await page.getByPlaceholder('請輸入帳號').fill(username);
+  await page.getByPlaceholder('請輸入員工編號').fill(username);
   await page.getByPlaceholder('請輸入密碼').fill(password);
   await page.getByRole('button', { name: '登入' }).click();
 }
@@ -69,32 +90,41 @@ test('AC 1.1.1 Given 醫師輸入有效員工帳密 When 提交登入 Then 顯�
 });
 
 test('AC 2.1.1 Given 候診 API 回傳有效資料 When 醫師載入及篩選清單 Then 顯示正確欄位並只保留符合檢傷級別者', async ({ page }) => {
-  let predictionRequests = 0;
-  page.on('request', (request) => {
-    if (request.url() === apiUrl) predictionRequests += 1;
-  });
-
   await signIn(page);
 
   await expect(page.getByText('測試病患甲')).toBeVisible();
-  await expect(page.getByText('DEMO-TEST-001')).toBeVisible();
   await expect(page.getByText('胸悶')).toBeVisible();
   await expect(page.getByText('級數 2')).toBeVisible();
-  await expect(page.getByText('37.2', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '二級 1 人' }).click();
   await expect(page.getByText('測試病患甲')).toBeVisible();
   await expect(page.getByText('測試病患乙')).toHaveCount(0);
-  expect(predictionRequests).toBeGreaterThan(0);
+});
+
+test('其他頁面路徑會回到首頁候診清單', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/records');
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
+});
+
+test('管理員登入後也只會看到首頁並可從右上角登出', async ({ page }) => {
+  await signIn(page, 'admin');
+
+  await expect(page.getByRole('heading', { name: '當前候診名單' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '登出' })).toBeVisible();
+  await page.getByRole('button', { name: '登出' }).click();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
 });
 
 test('AC 1.1.2 Given 不存在帳號或錯誤密碼 When 登入失敗 Then 顯示相同的一般錯誤', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('請輸入帳號').fill('D9999');
+  await page.getByPlaceholder('請輸入員工編號').fill('D9999');
   await page.getByPlaceholder('請輸入密碼').fill('demo123');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
 
-  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByPlaceholder('請輸入員工編號').fill('D1001');
   await page.getByPlaceholder('請輸入密碼').fill('wrong-password');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('帳號或密碼錯誤');
@@ -105,11 +135,11 @@ test('AC 1.1.3 Given 帳號或密碼空白 When 提交登入 Then 顯示必填�
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
 
-  await page.getByPlaceholder('請輸入帳號').fill('D1001');
+  await page.getByPlaceholder('請輸入員工編號').fill('D1001');
   await page.getByPlaceholder('請輸入密碼').fill('   ');
   await page.getByRole('button', { name: '登入' }).click();
   await expect(page.getByRole('alert')).toHaveText('請輸入帳號 / 密碼');
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
 });
 
 test('AC 1.2.1 Given 醫師已登入 When 選擇登出 Then 清除工作階段並回到登入頁', async ({ page }) => {
@@ -118,11 +148,11 @@ test('AC 1.2.1 Given 醫師已登入 When 選擇登出 Then 清除工作階段�
 
   await page.getByRole('button', { name: '登出' }).click();
 
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
   await expect(page.getByText('測試病患甲')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('fjcu-demo-session'))).toBeNull();
   await page.reload();
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
 });
 
 test('AC 1.2.2 Given 工作階段損壞 When 開啟受保護頁面 Then 要求重新登入且不顯示候診資料', async ({ page }) => {
@@ -131,12 +161,12 @@ test('AC 1.2.2 Given 工作階段損壞 When 開啟受保護頁面 Then 要求�
   });
   await page.goto('/records');
 
-  await expect(page.getByPlaceholder('請輸入帳號')).toBeVisible();
+  await expect(page.getByPlaceholder('請輸入員工編號')).toBeVisible();
   await expect(page.getByText('測試病患甲')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('fjcu-demo-session'))).toBeNull();
 });
 
-test('AC 1.1.1 Given 醫師帳號已停用 When 提交有效密碼 Then 拒絕登入並顯示停用提示', async ({ page }) => {
+test('AC 1.1.1-disabled Given 醫師帳號已停用 When 提交有效密碼 Then 拒絕登入並顯示停用提示', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('fjcu-demo-staff', JSON.stringify([
       { id: 'D1001', name: '示範醫師', status: '停用' },

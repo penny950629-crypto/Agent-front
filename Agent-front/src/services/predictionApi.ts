@@ -36,6 +36,41 @@ export interface FetchPatientsResult {
   message: string;
 }
 
+interface SupabasePatientRow {
+  patient_id?: number | string;
+  patient_name?: string;
+  gender?: string;
+  age?: number | string;
+}
+
+interface SupabaseVitalRow {
+  t?: number | string;
+  hr?: number | string;
+  rr?: number | string;
+  sbp?: number | string;
+  dbp?: number | string;
+  spo2?: number | string;
+  measured_at?: string;
+}
+
+interface SupabasePredictionRow {
+  prediction_id?: number;
+  serious_risk_pct?: number | string | null;
+  admit_distribution?: string | Record<string, string> | null;
+  created_at?: string;
+}
+
+interface SupabaseVisitRow {
+  visit_id: number;
+  patient_id: number;
+  triage_degree?: number | string;
+  complaint?: string;
+  arrival_time?: string;
+  patients?: SupabasePatientRow | SupabasePatientRow[];
+  vitals?: SupabaseVitalRow | SupabaseVitalRow[];
+  predictions?: SupabasePredictionRow | SupabasePredictionRow[];
+}
+
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 const CACHE_KEY = 'ed_dss_last_patients';
@@ -66,16 +101,18 @@ export function getPredictedDisposition(
   if (!raw) return '預測不可用';
 
   const labelMap: Record<string, string> = {
-    'Discharged/Other': '未住院 / 出院',
-    Ward: '一般病房 (Ward)',
-    ICU: '加護病房 (ICU)',
+    'Discharged/Other': '急診留觀／出院',
+    Ward: '一般病房',
+    ICU: '加護病房',
+    Discharge: '出院',
   };
 
   const dist: Record<string, number> = {};
 
   if (typeof raw === 'object') {
     for (const [k, v] of Object.entries(raw)) {
-      const pct = parseFloat(String(v).replace('%', ''));
+      let pct = parseFloat(String(v).replace('%', ''));
+      if (Number.isFinite(pct) && pct >= 0 && pct <= 1) pct *= 100;
       if (Number.isFinite(pct)) dist[k] = pct;
     }
   } else if (typeof raw === 'string') {
@@ -86,7 +123,8 @@ export function getPredictedDisposition(
     try {
       const parsed = JSON.parse(trimmed) as Record<string, string | number>;
       for (const [k, v] of Object.entries(parsed)) {
-        const pct = parseFloat(String(v).replace('%', ''));
+        let pct = parseFloat(String(v).replace('%', ''));
+        if (Number.isFinite(pct) && pct >= 0 && pct <= 1) pct *= 100;
         if (Number.isFinite(pct)) dist[k] = pct;
       }
     } catch {
@@ -106,7 +144,7 @@ export function getPredictedDisposition(
   entries.sort((a, b) => b[1] - a[1]);
   const [topKey, topPct] = entries[0];
   const displayName = labelMap[topKey] ?? topKey;
-  return `${displayName} (${topPct}%)`;
+  return `${displayName} ${Number.isInteger(topPct) ? topPct : Number(topPct.toFixed(1))}%`;
 }
 
 export async function fetchPredictionPatients(): Promise<FetchPatientsResult> {
@@ -147,9 +185,9 @@ export async function fetchPredictionPatients(): Promise<FetchPatientsResult> {
       throw new Error(`HTTP ${response.status}`);
     }
 
-    const rows = await response.json();
+    const rows = await response.json() as SupabaseVisitRow[];
 
-    const mapped: PredictionPatient[] = rows.map((row: any) => {
+    const mapped: PredictionPatient[] = rows.map((row) => {
       const patientInfo = Array.isArray(row.patients) ? row.patients[0] : row.patients;
       const vitalsList = Array.isArray(row.vitals) ? row.vitals : row.vitals ? [row.vitals] : [];
       const predsList = Array.isArray(row.predictions)
@@ -159,10 +197,10 @@ export async function fetchPredictionPatients(): Promise<FetchPatientsResult> {
         : [];
 
       // 取最新一筆生命徵象與預測結果
-      vitalsList.sort((a: any, b: any) =>
+      vitalsList.sort((a: SupabaseVitalRow, b: SupabaseVitalRow) =>
         String(b.measured_at || '').localeCompare(String(a.measured_at || ''))
       );
-      predsList.sort((a: any, b: any) =>
+      predsList.sort((a: SupabasePredictionRow, b: SupabasePredictionRow) =>
         String(b.created_at || '').localeCompare(String(a.created_at || ''))
       );
 
