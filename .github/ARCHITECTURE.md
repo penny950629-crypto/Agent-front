@@ -17,7 +17,7 @@
 ## 1. 核心技術棧
 * **前端框架：** React, Vite, TypeScript, Tailwind CSS
 * **後端邏輯與 API：** Python (FastAPI)
-* **AI 決策引擎：** Random Forest、KNN、XGBoost（惡化風險預測）
+* **AI 決策引擎：** Random Forest、KNN（惡化風險預測）
 * **資料庫：** Supabase（儲存去識別化的模擬病患資料；前端以 Supabase client 讀取，需啟用 RLS 限制權限）
 
 ---
