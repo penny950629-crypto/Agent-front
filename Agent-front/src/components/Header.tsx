@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
+import { LogOut } from 'lucide-react';
 // 1. 修改圖片的引入路徑，指向上層的 assets 資料夾
 import fjuLogo from '../assets/輔大醫院logo.png';
 
-export default function Header({ userName }: { userName: string }) {
+interface HeaderProps {
+  userName: string;
+  onLogout: () => void;
+}
+
+export default function Header({ userName, onLogout }: HeaderProps) {
   // 建立一個狀態來儲存當前時間
   const [time, setTime] = useState(new Date());
 
@@ -61,12 +67,30 @@ export default function Header({ userName }: { userName: string }) {
         <div style={{ padding: '8px 16px', backgroundColor: '#F0F9FF', color: '#0369A1', borderRadius: '8px', fontSize: '14px', fontWeight: '500', minWidth: '160px', textAlign: 'center' }}>
           🕒 {formattedTime}
         </div>
-        <div style={{ padding: '8px 16px', backgroundColor: '#ECFDF5', color: '#047857', borderRadius: '8px', fontSize: '14px', fontWeight: '500' }}>
-          即時監測中
-        </div>
         <div style={{ fontSize: '15px', color: '#334155' }}>
           登入：<strong style={{ color: '#0F172A' }}>{userName}</strong>
         </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          aria-label="登出"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '9px 14px',
+            border: '1px solid #CBD5E1',
+            borderRadius: '8px',
+            backgroundColor: '#FFFFFF',
+            color: '#334155',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: 600,
+          }}
+        >
+          <LogOut size={18} />
+          登出
+        </button>
       </div>
     </div>
   );

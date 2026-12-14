@@ -1,113 +1,109 @@
-export type DemoRole = 'doctor' | 'admin';
-
 export interface DemoUser {
-  username: string;
-  employeeId: string;
+  userId?: number;
+  employeeNo?: string;
   name: string;
-  role: DemoRole;
+  roleType?: string;
 }
 
-interface DemoStaffRecord {
-  id: string;
+export type AuthResult =
+  | { status: 'success'; user: DemoUser }
+  | { status: 'invalid' }
+  | { status: 'error'; message: string };
+
+interface SupabaseUserRow {
+  user_id: number;
+  employee_no: string;
   name: string;
-  status: string;
+  password_hash: string;
+  role_type: string;
 }
 
-const SESSION_KEY = 'fjcu-demo-session';
-const STAFF_KEY = 'fjcu-demo-staff';
-const PASSWORD_KEY_PREFIX = 'fjcu-demo-password-';
-export const DEMO_PASSWORD = 'demo123';
+const SESSION_KEY = 'ed_dss_session';
+const TOKEN_KEY = 'ed_dss_token';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-function getPasswordKey(username: string): string {
-  return `${PASSWORD_KEY_PREFIX}${username.toLowerCase()}`;
-}
-
-function isDemoStaffActive(employeeId: string): boolean {
-  const storedStaff = localStorage.getItem(STAFF_KEY);
-  if (!storedStaff) return employeeId === 'D1001';
-
-  const parsed: unknown = JSON.parse(storedStaff);
-  if (!Array.isArray(parsed)) throw new Error('示範帳號資料格式錯誤');
-  const staff = parsed as DemoStaffRecord[];
-  return staff.some((member) => member.id === employeeId && member.status !== '停用');
-}
+export const DEMO_PASSWORD = 'pw001';
 
 export function readDemoSession(): DemoUser | null {
-  const stored = localStorage.getItem(SESSION_KEY);
-  if (!stored) return null;
-
   try {
-    const parsed: unknown = JSON.parse(stored);
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('username' in parsed) ||
-      !('employeeId' in parsed) ||
-      !('name' in parsed) ||
-      !('role' in parsed) ||
-      typeof parsed.username !== 'string' ||
-      typeof parsed.employeeId !== 'string' ||
-      typeof parsed.name !== 'string' ||
-      (parsed.role !== 'doctor' && parsed.role !== 'admin')
-    ) {
-      throw new Error('示範登入狀態格式錯誤');
-    }
-
-    const user = parsed as DemoUser;
-    if (user.role === 'doctor' && !isDemoStaffActive(user.employeeId)) {
-      localStorage.removeItem(SESSION_KEY);
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DemoUser;
+    if (!parsed || typeof parsed.name !== 'string' || !parsed.name.trim()) {
       return null;
     }
-    return user;
-  } catch (error) {
-    console.error('讀取登入狀態失敗:', error);
-    localStorage.removeItem(SESSION_KEY);
+    return parsed;
+  } catch {
     return null;
   }
 }
 
-export function authenticateDemoUser(
-  username: string,
-  password: string,
-): DemoUser | null {
-  const normalizedUsername = username.trim();
-  const storedPassword = sessionStorage.getItem(getPasswordKey(normalizedUsername));
-  if (password !== (storedPassword ?? DEMO_PASSWORD)) return null;
-
-  if (normalizedUsername.toLowerCase() === 'admin') {
-    return {
-      username: normalizedUsername,
-      employeeId: 'ADMIN',
-      name: '系統管理員',
-      role: 'admin',
-    };
-  }
-
-  if (!isDemoStaffActive(normalizedUsername)) return null;
-  const storedStaff = localStorage.getItem(STAFF_KEY);
-  const staff = storedStaff ? JSON.parse(storedStaff) as DemoStaffRecord[] : [];
-  const name = staff.find((member) => member.id === normalizedUsername)?.name ?? '楊子孟';
-  return {
-    username: normalizedUsername,
-    employeeId: normalizedUsername,
-    name,
-    role: 'doctor',
-  };
-}
-
 export function saveDemoSession(user: DemoUser): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
 }
 
 export function clearDemoSession(): void {
-  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
 }
 
-export function changeDemoPassword(username: string, password: string): void {
-  sessionStorage.setItem(getPasswordKey(username), password);
+export async function authenticateUser(
+  employeeNo: string,
+  password: string
+): Promise<AuthResult> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    return { status: 'error', message: '缺少 Supabase 環境變數設定' };
+  }
+
+  try {
+    const cleanEmpNo = encodeURIComponent(employeeNo.trim());
+    const endpoint =
+      `${SUPABASE_URL}/rest/v1/users` +
+      `?select=user_id,employee_no,name,password_hash,role_type` +
+      `&employee_no=eq.${cleanEmpNo}`;
+
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      return { status: 'error', message: '系統連線異常，請稍後再試' };
+    }
+
+    const rows = (await response.json()) as SupabaseUserRow[];
+    const userRow = rows[0];
+
+    // 統一以 invalid 回傳，避免透露帳號是否存在或密碼哪裡錯
+    if (!userRow || userRow.password_hash !== password) {
+      return { status: 'invalid' };
+    }
+
+    if (userRow.role_type !== 'physician') {
+      return { status: 'invalid' };
+    }
+
+    return {
+      status: 'success',
+      user: {
+        userId: userRow.user_id,
+        employeeNo: userRow.employee_no,
+        name: userRow.name,
+        roleType: userRow.role_type,
+      },
+    };
+  } catch {
+    return { status: 'error', message: '系統連線異常，請稍後再試' };
+  }
 }
 
-export function verifyDemoPassword(username: string, password: string): boolean {
-  const storedPassword = sessionStorage.getItem(getPasswordKey(username));
-  return password === (storedPassword ?? DEMO_PASSWORD);
+export const authenticateDemoUser = authenticateUser;
+
+export async function logoutFromBackend(): Promise<void> {
+  clearDemoSession();
 }
