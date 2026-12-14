@@ -67,9 +67,6 @@ export default function Header({ userName, onLogout }: HeaderProps) {
         <div style={{ padding: '8px 16px', backgroundColor: '#F0F9FF', color: '#0369A1', borderRadius: '8px', fontSize: '14px', fontWeight: '500', minWidth: '160px', textAlign: 'center' }}>
           🕒 {formattedTime}
         </div>
-        <div style={{ padding: '8px 16px', backgroundColor: '#ECFDF5', color: '#047857', borderRadius: '8px', fontSize: '14px', fontWeight: '500' }}>
-          即時監測中
-        </div>
         <div style={{ fontSize: '15px', color: '#334155' }}>
           登入：<strong style={{ color: '#0F172A' }}>{userName}</strong>
         </div>
