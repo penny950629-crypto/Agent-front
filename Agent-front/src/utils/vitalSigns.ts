@@ -59,6 +59,8 @@ export const getVitalStatus = (label: string, val?: number, age: number = 20): V
   if (val === undefined || val === null || !Number.isFinite(val)) return unavailableStatus;
 
   const key = label.trim().toUpperCase();
+  if (val <= 0) return unavailableStatus;
+  if (key === 'SPO2' && val > 100) return unavailableStatus;
 
   // 成人標準 (Age >= 18)
   if (age >= 18) {
