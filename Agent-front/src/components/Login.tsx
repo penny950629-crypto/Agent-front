@@ -122,6 +122,9 @@ export default function Login({ onLogin }: LoginProps) {
             {isSubmitting ? '驗證中...' : '登入'}
           </button>
           {error && <p role="alert" style={{ margin: 0, color: '#DC2626', fontSize: '13px' }}>{error}</p>}
+          <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748B', textAlign: 'center' }}>
+            示範帳號：<code>D1001</code> / 密碼：<code>demo123</code>
+          </p>
         </form>
       </div>
     </div>
